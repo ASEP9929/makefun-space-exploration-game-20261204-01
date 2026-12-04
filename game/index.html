@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virelia Belt Survey — a space exploration game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #02040c; color: #eef3ff;
+    font-family: "Courier New", ui-monospace, monospace;
+    display: flex; justify-content: center; padding: 10px;
+  }
+  #app { width: 1280px; }
+  header {
+    display: flex; align-items: center; gap: 14px;
+    background: #0a1030; border: 1px solid #26356e; border-radius: 8px;
+    padding: 8px 14px; margin-bottom: 8px;
+  }
+  header h1 { font-size: 19px; letter-spacing: 2px; color: #ffe9a8; white-space: nowrap; }
+  .gauge { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: bold; }
+  .gauge .track { width: 110px; height: 12px; background: #16204a; border: 1px solid #3a4d8f; border-radius: 6px; overflow: hidden; }
+  .gauge .fill { height: 100%; width: 100%; transition: width .2s; }
+  .cargo { font-size: 13px; font-weight: bold; white-space: nowrap; }
+  .cargo b { color: #7fe7ff; }
+  .cargo .ti { color: #ffb454; }
+  .cargo .h2o { color: #6ea8ff; }
+  .stat { font-size: 12px; color: #9fb4d8; white-space: nowrap; }
+  .stat b { color: #eef3ff; font-size: 14px; }
+  #mid { display: flex; gap: 8px; }
+  #stage { position: relative; width: 960px; height: 600px; }
+  canvas { display: block; width: 960px; height: 600px; background: #060a1e; border: 1px solid #26356e; border-radius: 8px; }
+  #side { width: 312px; display: flex; flex-direction: column; gap: 8px; }
+  .panel {
+    background: #0a1030; border: 1px solid #26356e; border-radius: 8px; padding: 10px 12px;
+  }
+  .panel h2 { font-size: 13px; letter-spacing: 1px; color: #7fe7ff; margin-bottom: 6px; }
+  #targetName { font-size: 15px; font-weight: bold; color: #ffe9a8; }
+  #targetInfo { font-size: 12px; color: #9fb4d8; margin-top: 4px; line-height: 1.5; }
+  #objectiveText { font-size: 12px; color: #c9d6f2; line-height: 1.5; }
+  #logList { height: 330px; overflow: hidden; font-size: 12px; line-height: 1.55; }
+  .log-line { padding: 3px 0; border-bottom: 1px solid #16204a; color: #c9d6f2; }
+  .log-time { color: #5f7fb8; margin-right: 6px; }
+  .log-good { color: #a9f2c0; }
+  .log-danger { color: #ff9a9a; }
+  #bottom {
+    display: flex; align-items: center; gap: 10px; margin-top: 8px;
+    background: #0a1030; border: 1px solid #26356e; border-radius: 8px; padding: 8px 12px;
+  }
+  #bottom .hint { font-size: 12px; color: #9fb4d8; line-height: 1.6; flex: 1; }
+  button {
+    font-family: inherit; font-size: 13px; font-weight: bold; cursor: pointer;
+    background: #1b2c66; color: #eef3ff; border: 1px solid #3a4d8f; border-radius: 6px;
+    padding: 9px 14px;
+  }
+  button:hover:not(:disabled) { background: #2a3f8a; }
+  button:disabled { opacity: .35; cursor: default; }
+  #btnScan { background: #0f4d5c; border-color: #2e8fa8; }
+  #btnMine { background: #5c3a0f; border-color: #b07a2e; }
+  #btnRefuel { background: #123f2a; border-color: #2e8f5c; }
+  #overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(2, 4, 12, 0.78); border-radius: 8px; z-index: 5; padding: 20px;
+  }
+  #overlay.hidden { display: none; }
+  #overlayTitle { font-size: 34px; letter-spacing: 4px; color: #ffe9a8; margin-bottom: 14px; }
+  #overlayBody { font-size: 14px; line-height: 1.7; color: #c9d6f2; margin-bottom: 22px; max-width: 620px; }
+  #overlayBtn { font-size: 16px; padding: 12px 26px; background: #1b2c66; }
+  #controls-note { font-size: 11px; color: #5f7fb8; text-align: center; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>✦ VIRELIA BELT SURVEY</h1>
+    <div class="gauge"><span id="fuelText">FUEL 100</span><div class="track"><div class="fill" id="fuelBar"></div></div></div>
+    <div class="gauge"><span id="hullText">HULL 100</span><div class="track"><div class="fill" id="hullBar"></div></div></div>
+    <div class="cargo">He-3 <b id="cargoHe3">0/60</b> · <span class="ti">Ti <b id="cargoTi">0/60</b></span> · <span class="h2o">H2O <b id="cargoH2o">0/40</b></span></div>
+    <div class="stat">CATALOG <b id="catalogText">0/6</b></div>
+    <div class="stat">TIME <b id="clockText">00:00</b></div>
+    <div class="stat">SCORE <b id="scoreText">0</b></div>
+  </header>
+
+  <div id="mid">
+    <div id="stage">
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
+      <div id="overlay">
+        <div id="overlayTitle">VIRELIA BELT SURVEY</div>
+        <div id="overlayBody"></div>
+        <button id="overlayBtn">▶ LAUNCH MISSION</button>
+      </div>
+    </div>
+    <div id="side">
+      <div class="panel">
+        <h2>◉ TARGET</h2>
+        <div id="targetName">No target — click a planet</div>
+        <div id="targetInfo">Tab cycles to the next unscanned world</div>
+      </div>
+      <div class="panel">
+        <h2>◎ OBJECTIVE</h2>
+        <div id="objectiveText">Scan 6 more worlds for the catalog</div>
+      </div>
+      <div class="panel" style="flex:1">
+        <h2>▤ DISCOVERY LOG</h2>
+        <div id="logList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bottom">
+    <button id="btnScan">◉ SCAN (E)</button>
+    <button id="btnMine">⛏ MINE (hold Space)</button>
+    <button id="btnRefuel">⛽ REFUEL (hold R)</button>
+    <button id="btnSound">🔊 Sound on</button>
+    <div class="hint">WASD / arrows — thrust &nbsp;·&nbsp; click a planet — target it &nbsp;·&nbsp; E — scan &nbsp;·&nbsp; Space — mine &nbsp;·&nbsp; R at Haven Ring — refuel &amp; repair &nbsp;·&nbsp; Tab — next target &nbsp;·&nbsp; P — pause</div>
+  </div>
+  <div id="controls-note">An original game: survey ship SSV Kestrel charts the uncharted Virelia belt. No network, no accounts — just fly, scan, mine, survive.</div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
